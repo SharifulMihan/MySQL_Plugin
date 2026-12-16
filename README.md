@@ -36,9 +36,10 @@ MySQL Workbench 8.0 does not ship an official dark mode—its built-in `High Con
 ## Quick Install (Windows)
 
 ### From Release Zip
-1. Extract `MySQLDarkTheme-v1.0.0.zip`.
-2. Double-click **`Install.bat`** (or run `powershell -ExecutionPolicy Bypass -File install.ps1`).
-3. Restart **MySQL Workbench**.
+1. Download **[MySQLDarkTheme-v1.0.0.zip](MySQLDarkTheme-v1.0.0.zip)** from the repository root (click it and press **Download raw file** / **View raw**).
+2. Extract `MySQLDarkTheme-v1.0.0.zip`.
+3. Double-click **`Install.bat`** (or run `powershell -ExecutionPolicy Bypass -File install.ps1`).
+4. Restart **MySQL Workbench**.
 
 ### From Source
 ```powershell
