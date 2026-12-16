@@ -7,6 +7,7 @@ namespace MySQLDarkTheme.Engine
 {
     internal static class ScintillaThemer
     {
+        private const int SCI_GETLENGTH = 2006;
         private const int SCI_MARKERSETFORE = 2041;
         private const int SCI_MARKERSETBACK = 2042;
         private const int SCI_STYLESETFORE = 2051;
@@ -22,6 +23,8 @@ namespace MySQLDarkTheme.Engine
         private const int SCI_SETFOLDMARGINCOLOUR = 2290;
         private const int SCI_SETFOLDMARGINHICOLOUR = 2291;
         private const int SCI_STYLEGETBACK = 2482;
+        private const int SCI_GETLEXER = 4002;
+        private const int SCI_COLOURISE = 4003;
 
         private const int STYLE_DEFAULT = 32;
         private const int STYLE_LINENUMBER = 33;
@@ -247,6 +250,8 @@ namespace MySQLDarkTheme.Engine
                 SetStyle(scControl, hwnd, 64 + SCE_MYSQL_PLACEHOLDER, p.AccentText, p.Accent, true);
                 SetStyle(scControl, hwnd, 87, p.EditorFg, p.HiddenCommandBg, null);
 
+                RelexIfSupported(scControl, hwnd);
+
                 if (scControl != null && !scControl.IsDisposed)
                 {
                     scControl.Invalidate(true);
@@ -339,6 +344,8 @@ namespace MySQLDarkTheme.Engine
                     SciCall(scControl, hwnd, SCI_STYLESETBACK, (ulong)s, ToBgr(hidden));
                 }
 
+                RelexIfSupported(scControl, hwnd);
+
                 if (scControl != null && !scControl.IsDisposed)
                 {
                     scControl.Invalidate(true);
@@ -351,6 +358,19 @@ namespace MySQLDarkTheme.Engine
             catch (Exception ex)
             {
                 Logger.Error("ScintillaThemer.ApplyLightDefaults failed", ex);
+            }
+        }
+
+        private static void RelexIfSupported(Control scControl, IntPtr hwnd)
+        {
+            long lexer = SciCall(scControl, hwnd, SCI_GETLEXER, 0UL, 0);
+            if (lexer > 1)
+            {
+                long len = SciCall(scControl, hwnd, SCI_GETLENGTH, 0UL, 0);
+                if (len > 0)
+                {
+                    SciCall(scControl, hwnd, SCI_COLOURISE, 0UL, -1);
+                }
             }
         }
 

@@ -16,9 +16,12 @@ namespace MySQLDarkTheme.Engine
         private const int SCI_GETCURRENTPOS = 2008;
         private const int SCI_GETANCHOR = 2009;
         private const int SCI_GETSTYLEAT = 2010;
+        private const int SCI_GETENDSTYLED = 2028;
         private const int SCI_BEGINUNDOACTION = 2078;
         private const int SCI_ENDUNDOACTION = 2079;
         private const int SCI_SETSEL = 2160;
+        private const int SCI_LINEFROMPOSITION = 2166;
+        private const int SCI_POSITIONFROMLINE = 2167;
         private const int SCI_SETTARGETSTART = 2190;
         private const int SCI_SETTARGETEND = 2192;
         private const int SCI_REPLACETARGET = 2194;
@@ -142,24 +145,39 @@ namespace MySQLDarkTheme.Engine
 
                 if (IsExcludedPrefix(_control, hwnd, wordStart)) return;
 
-                long colourStart = wordStart - 64;
-                if (colourStart < 0) colourStart = 0;
-                ScintillaThemer.SciCall(_control, hwnd, SCI_COLOURISE, (ulong)colourStart, caretPos);
+                string word = ReadAsciiWord(_control, hwnd, wordStart, wordEnd);
+                bool isBy = string.Equals(word, "BY", StringComparison.OrdinalIgnoreCase);
+                bool isKeyword = HasLowercaseAscii(word) && Keywords.Contains(word);
+                if (!isKeyword && !isBy) return;
+
+                // Always colourise from a line boundary <= endStyled so LexMySQL
+                // never receives a mid-token initStyle (which causes style bleed).
+                ColouriseSafely(_control, hwnd, wordStart, caretPos);
 
                 int style = (int)(ScintillaThemer.SciCall(_control, hwnd, SCI_GETSTYLEAT, (ulong)wordStart, 0) & 0xFF);
                 if (IsNonCodeStyle(style)) return;
 
-                string word = ReadAsciiWord(_control, hwnd, wordStart, wordEnd);
-                if (HasLowercaseAscii(word) && Keywords.Contains(word))
+                long earliestModified = -1;
+                if (isKeyword)
                 {
                     ReplaceRangeAscii(_control, hwnd, wordStart, wordEnd, word.ToUpperInvariant());
-                    ScintillaThemer.SciCall(_control, hwnd, SCI_SETSEL, (ulong)caretPos, caretPos);
+                    earliestModified = wordStart;
                 }
 
                 // Handle "order by" -> "ORDER BY" without touching standalone column/table named "order"
-                if (string.Equals(word, "BY", StringComparison.OrdinalIgnoreCase))
+                if (isBy)
                 {
-                    TryUppercasePrecedingOrder(_control, hwnd, wordStart, caretPos);
+                    long orderModified = TryUppercasePrecedingOrder(_control, hwnd, wordStart);
+                    if (orderModified >= 0 && (earliestModified < 0 || orderModified < earliestModified))
+                    {
+                        earliestModified = orderModified;
+                    }
+                }
+
+                if (earliestModified >= 0)
+                {
+                    ColouriseSafely(_control, hwnd, earliestModified, caretPos);
+                    ScintillaThemer.SciCall(_control, hwnd, SCI_SETSEL, (ulong)caretPos, caretPos);
                 }
             }
             catch (Exception ex)
@@ -172,7 +190,7 @@ namespace MySQLDarkTheme.Engine
             }
         }
 
-        private static void TryUppercasePrecedingOrder(Control sc, IntPtr hwnd, long byStart, long caretPos)
+        private static long TryUppercasePrecedingOrder(Control sc, IntPtr hwnd, long byStart)
         {
             long p = byStart - 1;
             while (p >= 0)
@@ -187,24 +205,44 @@ namespace MySQLDarkTheme.Engine
                     break;
                 }
             }
-            if (p < 4) return;
+            if (p < 4) return -1;
             long orderEnd = p + 1;
             long orderStart = orderEnd;
             while (orderStart > 0 && IsWordByte(GetByteAt(sc, hwnd, orderStart - 1)))
             {
                 orderStart--;
             }
-            if ((orderEnd - orderStart) != 5) return;
-            if (IsExcludedPrefix(sc, hwnd, orderStart)) return;
+            if ((orderEnd - orderStart) != 5) return -1;
+            if (IsExcludedPrefix(sc, hwnd, orderStart)) return -1;
             int style = (int)(ScintillaThemer.SciCall(sc, hwnd, SCI_GETSTYLEAT, (ulong)orderStart, 0) & 0xFF);
-            if (IsNonCodeStyle(style)) return;
+            if (IsNonCodeStyle(style)) return -1;
 
             string prev = ReadAsciiWord(sc, hwnd, orderStart, orderEnd);
             if (string.Equals(prev, "order", StringComparison.OrdinalIgnoreCase) && HasLowercaseAscii(prev))
             {
                 ReplaceRangeAscii(sc, hwnd, orderStart, orderEnd, "ORDER");
-                ScintillaThemer.SciCall(sc, hwnd, SCI_SETSEL, (ulong)caretPos, caretPos);
+                return orderStart;
             }
+            return -1;
+        }
+
+        private static void ColouriseSafely(Control sc, IntPtr hwnd, long minPos, long targetEnd)
+        {
+            long endStyled = ScintillaThemer.SciCall(sc, hwnd, SCI_GETENDSTYLED, 0UL, 0);
+            long safePos = minPos;
+            if (endStyled >= 0 && endStyled < safePos)
+            {
+                safePos = endStyled;
+            }
+            if (safePos < 0) safePos = 0;
+
+            long line = ScintillaThemer.SciCall(sc, hwnd, SCI_LINEFROMPOSITION, (ulong)safePos, 0);
+            if (line < 0) line = 0;
+            long lineStart = ScintillaThemer.SciCall(sc, hwnd, SCI_POSITIONFROMLINE, (ulong)line, 0);
+            if (lineStart < 0) lineStart = 0;
+
+            if (targetEnd < lineStart) targetEnd = lineStart;
+            ScintillaThemer.SciCall(sc, hwnd, SCI_COLOURISE, (ulong)lineStart, targetEnd);
         }
 
         public static int FormatDocumentKeywords(Control sc, IntPtr hwnd)
@@ -283,6 +321,7 @@ namespace MySQLDarkTheme.Engine
                 if (undoStarted)
                 {
                     ScintillaThemer.SciCall(sc, hwnd, SCI_ENDUNDOACTION, 0UL, 0);
+                    ScintillaThemer.SciCall(sc, hwnd, SCI_COLOURISE, 0UL, -1);
                     ScintillaThemer.SciCall(sc, hwnd, SCI_SETSEL, (ulong)anchor, caret);
                 }
                 return changed;
