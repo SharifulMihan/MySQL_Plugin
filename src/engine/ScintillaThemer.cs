@@ -22,6 +22,7 @@ namespace MySQLDarkTheme.Engine
         private const int SCI_SETCARETLINEBACK = 2098;
         private const int SCI_SETFOLDMARGINCOLOUR = 2290;
         private const int SCI_SETFOLDMARGINHICOLOUR = 2291;
+        private const int SCI_STYLEGETFORE = 2481;
         private const int SCI_STYLEGETBACK = 2482;
         private const int SCI_GETLEXER = 4002;
         private const int SCI_COLOURISE = 4003;
@@ -133,6 +134,27 @@ namespace MySQLDarkTheme.Engine
             try
             {
                 return (int)SciCall(scControl, hwnd, SCI_STYLEGETBACK, (ulong)SCE_MYSQL_DEFAULT, 0);
+            }
+            catch
+            {
+                return -1;
+            }
+        }
+
+        public static int GetDefaultForeColorBgr(IntPtr hwnd)
+        {
+            return GetDefaultForeColorBgr(null, hwnd);
+        }
+
+        public static int GetDefaultForeColorBgr(Control scControl, IntPtr hwnd)
+        {
+            if (scControl == null && hwnd == IntPtr.Zero)
+            {
+                return -1;
+            }
+            try
+            {
+                return (int)SciCall(scControl, hwnd, SCI_STYLEGETFORE, (ulong)SCE_MYSQL_DEFAULT, 0);
             }
             catch
             {

@@ -25,6 +25,8 @@ namespace MySQLDarkTheme.Engine
         private List<ThemePalette> _themes;
         private ThemePalette _activePalette;
         private DarkToolStripRenderer _renderer;
+        private ToolStripRenderer _originalGlobalRenderer;
+        private bool _hasOriginalGlobalRenderer;
 
         private readonly ConditionalWeakTable<Control, EpochBox> _controlEpochs =
             new ConditionalWeakTable<Control, EpochBox>();
@@ -267,6 +269,18 @@ namespace MySQLDarkTheme.Engine
 
         private void RebuildRenderer()
         {
+            if (!_hasOriginalGlobalRenderer)
+            {
+                try
+                {
+                    _originalGlobalRenderer = ToolStripManager.Renderer;
+                    _hasOriginalGlobalRenderer = true;
+                }
+                catch
+                {
+                }
+            }
+
             if (_renderer != null)
             {
                 try { _renderer.Dispose(); } catch { }
@@ -275,6 +289,11 @@ namespace MySQLDarkTheme.Engine
             if (_config.enabled && _activePalette != null)
             {
                 _renderer = new DarkToolStripRenderer(_activePalette, _config.boostToolbarIcons);
+                try { ToolStripManager.Renderer = _renderer; } catch { }
+            }
+            else if (_hasOriginalGlobalRenderer && _originalGlobalRenderer != null)
+            {
+                try { ToolStripManager.Renderer = _originalGlobalRenderer; } catch { }
             }
         }
 
@@ -490,11 +509,14 @@ namespace MySQLDarkTheme.Engine
         {
             if (form == null || form.IsDisposed || !form.IsHandleCreated) return 0;
             int targetBgr = ScintillaThemer.ToBgr(_activePalette.EditorBg);
+            int targetFgBgr = ScintillaThemer.ToBgr(_activePalette.EditorFg);
             List<IntPtr> windows = NativeDarkMode.FindScintillaWindows(form.Handle);
             for (int i = 0; i < windows.Count; i++)
             {
                 IntPtr hwnd = windows[i];
-                if (forceAll || ScintillaThemer.GetDefaultBackColorBgr(hwnd) != targetBgr)
+                if (forceAll ||
+                    ScintillaThemer.GetDefaultBackColorBgr(hwnd) != targetBgr ||
+                    ScintillaThemer.GetDefaultForeColorBgr(hwnd) != targetFgBgr)
                 {
                     ScintillaThemer.ApplyDark(hwnd, _activePalette);
                 }

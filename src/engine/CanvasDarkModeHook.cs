@@ -740,7 +740,7 @@ namespace MySQLDarkTheme.Engine
             return lum <= 218 && (delta * 255 >= max * 28);
         }
 
-        private static bool IsClearTypeNeutralFringe(byte[] origRow, int w, int x, byte r, byte g, byte b, int lum)
+        internal static bool IsClearTypeNeutralFringe(byte[] origRow, int w, int x, byte r, byte g, byte b, int lum)
         {
             int x0 = x - 2;
             if (x0 < 0) x0 = 0;
@@ -865,7 +865,7 @@ namespace MySQLDarkTheme.Engine
             }
         }
 
-        private static Color LerpColor(Color a, Color b, float t)
+        internal static Color LerpColor(Color a, Color b, float t)
         {
             return Color.FromArgb(
                 LerpByte(a.R, b.R, t),
@@ -873,7 +873,7 @@ namespace MySQLDarkTheme.Engine
                 LerpByte(a.B, b.B, t));
         }
 
-        private static void RgbToHsl(byte r, byte g, byte b, out float h, out float s, out float l)
+        internal static void RgbToHsl(byte r, byte g, byte b, out float h, out float s, out float l)
         {
             float rf = r / 255.0f;
             float gf = g / 255.0f;
@@ -908,7 +908,7 @@ namespace MySQLDarkTheme.Engine
             h /= 6.0f;
         }
 
-        private static void HslToRgb(float h, float s, float l, out byte r, out byte g, out byte b)
+        internal static void HslToRgb(float h, float s, float l, out byte r, out byte g, out byte b)
         {
             if (s <= 1e-6f)
             {
@@ -936,7 +936,7 @@ namespace MySQLDarkTheme.Engine
             return p;
         }
 
-        private static byte LerpByte(byte a, byte b, float t)
+        internal static byte LerpByte(byte a, byte b, float t)
         {
             int v = (int)(a + (b - a) * t + 0.5f);
             if (v < 0) return 0;

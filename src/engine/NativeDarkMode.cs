@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -9,6 +10,10 @@ namespace MySQLDarkTheme.Engine
     {
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        private const int LVM_GETHEADER = 0x101F;
+
+        private static readonly object BrushLock = new object();
+        private static readonly Dictionary<int, IntPtr> SolidBrushCache = new Dictionary<int, IntPtr>();
 
         private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
 
@@ -24,11 +29,73 @@ namespace MySQLDarkTheme.Engine
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
+
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("user32.dll")]
         public static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+
+        [DllImport("gdi32.dll")]
+        public static extern int SetTextColor(IntPtr hdc, int crColor);
+
+        [DllImport("gdi32.dll")]
+        public static extern int SetBkColor(IntPtr hdc, int crColor);
+
+        [DllImport("gdi32.dll")]
+        public static extern int SetBkMode(IntPtr hdc, int iBkMode);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateSolidBrush(int crColor);
+
+        [DllImport("gdi32.dll")]
+        public static extern int ExcludeClipRect(IntPtr hdc, int nLeftRect, int nTopRect, int nRightRect, int nBottomRect);
+
+        public static int ToColorRef(Color c)
+        {
+            return c.R | (c.G << 8) | (c.B << 16);
+        }
+
+        public static IntPtr GetCachedSolidBrush(Color c)
+        {
+            int key = c.ToArgb();
+            lock (BrushLock)
+            {
+                IntPtr hBrush;
+                if (SolidBrushCache.TryGetValue(key, out hBrush) && hBrush != IntPtr.Zero)
+                {
+                    return hBrush;
+                }
+                hBrush = CreateSolidBrush(ToColorRef(c));
+                if (hBrush != IntPtr.Zero)
+                {
+                    SolidBrushCache[key] = hBrush;
+                }
+                return hBrush;
+            }
+        }
+
+        public static void SetListViewDark(IntPtr lvHwnd, bool dark)
+        {
+            if (lvHwnd == IntPtr.Zero)
+            {
+                return;
+            }
+            try
+            {
+                SetWindowTheme(lvHwnd, dark ? "DarkMode_Explorer" : "", null);
+                IntPtr hHeader = SendMessage(lvHwnd, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
+                if (hHeader != IntPtr.Zero)
+                {
+                    SetWindowTheme(hHeader, dark ? "DarkMode_ItemsView" : "", null);
+                }
+            }
+            catch
+            {
+            }
+        }
 
         public static void SetTitleBarDark(IntPtr hwnd, bool dark)
         {
